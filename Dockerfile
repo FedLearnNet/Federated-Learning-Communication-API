@@ -16,7 +16,7 @@ COPY config.prod.yml config.yml
 
 RUN rm -r pkg && rm -r cmd
 
-EXPOSE 8000 8001
+EXPOSE 8000 8001 8004
 
 ENTRYPOINT ["/go/bin/controller"]
 

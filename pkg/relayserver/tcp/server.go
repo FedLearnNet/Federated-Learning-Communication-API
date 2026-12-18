@@ -97,6 +97,11 @@ func NewTCPServer(store *bridge.FlRunStore, mode string, tlsMode string, tlsPubl
 	}, nil
 }
 
+// BuildTLSConfig is the relay's TLS configuration, for the relay's other servers (Flower).
+func BuildTLSConfig(mode string, tlsMode string, tlsPublicCertPath *string, tlsPrivateKeyPath *string, tlsDomain *string, minVersion *uint16, maxVersion *uint16) (*tls.Config, error) {
+	return buildTLSConfig(mode, tlsMode, tlsPublicCertPath, tlsPrivateKeyPath, tlsDomain, minVersion, maxVersion)
+}
+
 func buildTLSConfig(mode string, tlsMode string, tlsPublicCertPath *string, tlsPrivateKeyPath *string, tlsDomain *string, minVersion *uint16, maxVersion *uint16) (*tls.Config, error) {
 	switch tlsMode {
 	case "off":

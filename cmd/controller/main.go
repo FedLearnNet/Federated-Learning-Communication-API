@@ -2,6 +2,7 @@ package main
 
 import (
 	"fc_controller/pkg/controller"
+	"fc_controller/pkg/controller/flower"
 	"fc_controller/pkg/shared/logger"
 	"fc_controller/pkg/shared/util"
 	"fmt"
@@ -27,6 +28,16 @@ type Config struct {
 		TLSMode    string `yaml:"tlsMode" long:"tls-mode" env:"RELAY_TLS_MODE"`
 		AddressTCP string `yaml:"addressTCP" long:"address-tcp" env:"RELAY_ADDRESS_TCP"`
 	} `yaml:"relay"`
+	Flower struct {
+		// Port of the Flower API the Local Learning API registers Flower runs on; 0 turns Flower off.
+		APIPort int `yaml:"apiPort" long:"flower-api-port" env:"FLOWER_API_PORT"`
+		// Host the Flower API binds to, e.g. the controller's name on the Local Learning API's network, so tool
+		// containers cannot reach it. Empty: all interfaces.
+		APIHost string `yaml:"apiHost" long:"flower-api-host" env:"FLOWER_API_HOST"`
+		// Ports for the Flower runs' listeners, which the clinics' Flower tools connect to.
+		ProxyPortMin int `yaml:"proxyPortMin" long:"flower-proxy-port-min" env:"FLOWER_PROXY_PORT_MIN"`
+		ProxyPortMax int `yaml:"proxyPortMax" long:"flower-proxy-port-max" env:"FLOWER_PROXY_PORT_MAX"`
+	} `yaml:"flower"`
 }
 
 // NewConfig returns a Config with sensible defaults
@@ -40,6 +51,9 @@ func NewConfig() *Config {
 	cfg.Relay.Mode = "prod"
 	cfg.Relay.TLSMode = "on"
 	cfg.Relay.AddressTCP = "localhost:9150"
+	cfg.Flower.APIPort = 8004
+	cfg.Flower.ProxyPortMin = 8100
+	cfg.Flower.ProxyPortMax = 8199
 	return cfg
 }
 
@@ -93,7 +107,17 @@ func main() {
 		conf.Relay.TLSMode,
 	)
 	// Create a channel for errors
-	errs := make(chan error, 1)
+	errs := make(chan error, 2)
+
+	var flowerAPI *flower.APIServer
+	if conf.Flower.APIPort > 0 {
+		relayTLS, err := flower.RelayTLS(conf.Relay.Mode, conf.Relay.TLSMode)
+		if err != nil {
+			logger.Fatal(MAIN, "", "Flower relay TLS error: %v", err)
+		}
+		flowerAPI = flower.NewAPIServer(flower.NewRuns(conf.Flower.ProxyPortMin, conf.Flower.ProxyPortMax, relayTLS))
+		go func() { errs <- flowerAPI.Start(conf.Flower.APIHost, conf.Flower.APIPort) }()
+	}
 
 	// Start the controller in a background goroutine
 	go func() {
@@ -116,6 +140,9 @@ func main() {
 		// 5. Call your shutdown logic
 		if err := run_manager.Shutdown(); err != nil {
 			logger.Error(MAIN, "", "Error during shutdown: %v", err)
+		}
+		if flowerAPI != nil {
+			flowerAPI.Shutdown()
 		}
 	}
 
