@@ -17,7 +17,10 @@ const CONFIG_FILE string = "config.yml"
 
 type Config struct {
 	Manager struct {
-		FLRunManagerPort     int    `yaml:"flrunmanagerport" long:"flrunmanagerport" env:"FL_RUN_MANAGER_PORT"`
+		FLRunManagerPort int `yaml:"flrunmanagerport" long:"flrunmanagerport" env:"FL_RUN_MANAGER_PORT"`
+		// Host the orchestration API binds to, e.g. the controller's name on the Learning API's network, so the
+		// tools whose networks the controller joins cannot reach it. Empty: all interfaces.
+		FLRunManagerHost     string `yaml:"flrunmanagerhost" long:"flrunmanagerhost" env:"FL_RUN_MANAGER_HOST"`
 		AppCommV2Port        int    `yaml:"appCommV2Port" long:"appcommv2port" env:"APPCOMMV2_PORT"`
 		LogLevelStdOut       string `yaml:"logLevelStdOut" long:"logLevelStdOut" env:"LOG_LEVEL_STDOUT"`
 		LogLevelFile         string `yaml:"logLevelFile" long:"logLevelFile" env:"LOG_LEVEL_FILE"`
@@ -99,6 +102,7 @@ func main() {
 	// START CONTROLLER
 	logger.Info(MAIN, "", "Starting Controller...")
 	run_manager := controller.NewFLRunManagerServiceHTTP(
+		conf.Manager.FLRunManagerHost,
 		conf.Manager.FLRunManagerPort,
 		conf.Manager.AppCommV2Port,
 		conf.Manager.LearningApiWsAddress,

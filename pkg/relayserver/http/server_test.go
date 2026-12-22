@@ -3,10 +3,13 @@ package http
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"net"
 	nethttp "net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	bridge "fc_controller/pkg/relayserver/bridge"
 	enums "fc_controller/pkg/shared/enums"
@@ -119,5 +122,36 @@ func TestHandleCreateFLRun_RejectsOversizedBody(t *testing.T) {
 	s.handleCreateFLRun(rec, httptest.NewRequest(nethttp.MethodPost, "/create-fl-run", bytes.NewReader(body)))
 	if rec.Code != nethttp.StatusBadRequest {
 		t.Fatalf("expected 400, got %d", rec.Code)
+	}
+}
+
+// The HTTP API listens on the given host only: a server bound to 127.0.0.1 answers there.
+func TestStartServerBindsToItsHost(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	listener.Close()
+
+	s := NewHTTPServer(bridge.NewFlRunStore())
+	// Not shut down: the server goroutine owns s.listener, and the test process ends anyway.
+	go func() { _ = s.StartServer("127.0.0.1", port) }()
+
+	url := fmt.Sprintf("http://127.0.0.1:%d/healthz", port)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		resp, err := nethttp.Get(url)
+		if err == nil {
+			resp.Body.Close()
+			if resp.StatusCode != nethttp.StatusOK {
+				t.Fatalf("healthz = %d", resp.StatusCode)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("relay HTTP API not listening on 127.0.0.1:%d: %v", port, err)
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }

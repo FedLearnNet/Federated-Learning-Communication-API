@@ -24,7 +24,7 @@ import (
 // Uses port 0 for both servers so the OS picks a free port; AppCommV2 is never started.
 func newTestServer(t *testing.T) (*FLRunManagerServiceHTTP, *httptest.Server) {
 	t.Helper()
-	s := NewFLRunManagerServiceHTTP(0, 0, "", "127.0.0.1:19999", "prod", "on")
+	s := NewFLRunManagerServiceHTTP("", 0, 0, "", "127.0.0.1:19999", "prod", "on")
 	ts := httptest.NewServer(s.server.Handler)
 	t.Cleanup(ts.Close)
 	return s, ts
@@ -74,9 +74,19 @@ func newAPIKey(t *testing.T) util.APIKey {
 // --- HTTP server tests ---
 
 func TestNewFLRunManagerServiceHTTP(t *testing.T) {
-	s := NewFLRunManagerServiceHTTP(8080, 8081, "", "127.0.0.1:19999", "prod", "on")
+	s := NewFLRunManagerServiceHTTP("", 8080, 8081, "", "127.0.0.1:19999", "prod", "on")
 	if s == nil {
 		t.Fatal("expected non-nil server")
+	}
+}
+
+// The orchestration API binds to the given host only, so tools on the controller's other networks get no listener.
+func TestFLRunManagerServiceBindsToItsHost(t *testing.T) {
+	if addr := NewFLRunManagerServiceHTTP("controller", 8000, 8001, "", "127.0.0.1:19999", "prod", "on").server.Addr; addr != "controller:8000" {
+		t.Fatalf("Addr = %q, want controller:8000", addr)
+	}
+	if addr := NewFLRunManagerServiceHTTP("", 8000, 8001, "", "127.0.0.1:19999", "prod", "on").server.Addr; addr != ":8000" {
+		t.Fatalf("Addr = %q, want :8000 (all interfaces)", addr)
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	nethttp "net/http"
 
 	bridge "fc_controller/pkg/relayserver/bridge"
@@ -32,17 +33,18 @@ func NewHTTPServer(store *bridge.FlRunStore) *RelayServiceHTTP {
 	return &RelayServiceHTTP{store: store}
 }
 
-// StartServer starts the HTTP API and blocks until it exits.
-func (s *RelayServiceHTTP) StartServer(port int) error {
+// StartServer starts the HTTP API on host (empty: all interfaces) and blocks until it exits.
+func (s *RelayServiceHTTP) StartServer(host string, port int) error {
 	r := mux.NewRouter()
 	r.HandleFunc("/healthz", s.handleHealthz).Methods(nethttp.MethodGet, nethttp.MethodHead)
 	r.HandleFunc("/create-fl-run", s.handleCreateFLRun).Methods(nethttp.MethodPost)
 	r.HandleFunc("/sign-fl-run-cert", s.handleSignFLRunCert).Methods(nethttp.MethodPost)
 	r.HandleFunc("/stop-fl-run", s.handleStopFLRun).Methods(nethttp.MethodPost)
-	logger.Info(GLOBAL, "", "HTTP API listening on port %d", port)
+	addr := net.JoinHostPort(host, fmt.Sprint(port))
+	logger.Info(GLOBAL, "", "HTTP API listening on %s", addr)
 
 	server := nethttp.Server{
-		Addr:    fmt.Sprintf("0.0.0.0:%d", port),
+		Addr:    addr,
 		Handler: r,
 	}
 	s.listener = &server

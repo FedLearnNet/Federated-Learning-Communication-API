@@ -20,7 +20,10 @@ type Config struct {
 	Relay struct {
 		Mode string `yaml:"mode" long:"mode" env:"RELAY_MODE"`
 		// Either "prod" or "dev". Prod refuses self-signed or no TLS!
-		HTTPPort       int    `yaml:"httpPort" long:"http-port" env:"RELAY_HTTP_PORT"`
+		HTTPPort int `yaml:"httpPort" long:"http-port" env:"RELAY_HTTP_PORT"`
+		// Host the HTTP API binds to, e.g. the relay's name on the Global Learning API's network, so the tools whose
+		// networks the relay joins cannot reach it. Empty: all interfaces.
+		HTTPHost       string `yaml:"httpHost" long:"http-host" env:"RELAY_HTTP_HOST"`
 		TCPPort        int    `yaml:"tcpPort" long:"tcp-port" env:"RELAY_TCP_PORT"`
 		LogLevelStdOut string `yaml:"logLevelStdOut" long:"logLevelStdOut" env:"LOG_LEVEL_STDOUT"`
 		LogLevelFile   string `yaml:"logLevelFile" long:"logLevelFile" env:"LOG_LEVEL_FILE"`
@@ -127,7 +130,7 @@ func main() {
 
 	go func() {
 		logger.Info(RELAY, "", "Starting HTTP API on port %d", conf.Relay.HTTPPort)
-		errs <- httpServer.StartServer(conf.Relay.HTTPPort)
+		errs <- httpServer.StartServer(conf.Relay.HTTPHost, conf.Relay.HTTPPort)
 	}()
 
 	for serverErr := range errs {

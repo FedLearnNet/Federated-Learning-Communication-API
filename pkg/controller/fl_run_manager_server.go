@@ -11,6 +11,7 @@ import (
 	util "fc_controller/pkg/shared/util"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"time"
 
@@ -31,7 +32,9 @@ type FLRunManagerServiceHTTP struct {
 	flManager *FLRunManagerBo
 }
 
-func NewFLRunManagerServiceHTTP(flrunmanagerport int, appcommv2port int, learningAPIWSBaseUrl string, globalAddress string, mode string, tlsMode string) *FLRunManagerServiceHTTP {
+// NewFLRunManagerServiceHTTP creates the orchestration API on flrunmanagerhost (empty: all interfaces) and the app
+// communicator for the tools.
+func NewFLRunManagerServiceHTTP(flrunmanagerhost string, flrunmanagerport int, appcommv2port int, learningAPIWSBaseUrl string, globalAddress string, mode string, tlsMode string) *FLRunManagerServiceHTTP {
 	s := &FLRunManagerServiceHTTP{
 		port: flrunmanagerport,
 	}
@@ -48,7 +51,7 @@ func NewFLRunManagerServiceHTTP(flrunmanagerport int, appcommv2port int, learnin
 	r.HandleFunc("/start-relaying", s.handleRequest(s.handleStartRelaying)).Methods(http.MethodPost)
 	r.HandleFunc("/stop-learning", s.handleRequest(s.handleStopLearning)).Methods(http.MethodPost)
 	s.server = &http.Server{
-		Addr:         fmt.Sprintf(":%d", flrunmanagerport),
+		Addr:         net.JoinHostPort(flrunmanagerhost, fmt.Sprint(flrunmanagerport)),
 		Handler:      r,
 		ReadTimeout:  READTIMEOUT,
 		WriteTimeout: WRITETIMEOUT,
