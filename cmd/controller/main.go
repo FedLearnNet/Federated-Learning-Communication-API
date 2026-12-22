@@ -30,6 +30,8 @@ type Config struct {
 		Mode       string `yaml:"mode" long:"mode" env:"RELAY_MODE"`
 		TLSMode    string `yaml:"tlsMode" long:"tls-mode" env:"RELAY_TLS_MODE"`
 		AddressTCP string `yaml:"addressTCP" long:"address-tcp" env:"RELAY_ADDRESS_TCP"`
+		// The relay's Flower address (host:port) every Flower run's requests are passed on to.
+		AddressFlower string `yaml:"addressFlower" long:"address-flower" env:"RELAY_ADDRESS_FLOWER"`
 	} `yaml:"relay"`
 	Flower struct {
 		// Port of the Flower API the Local Learning API registers Flower runs on; 0 turns Flower off.
@@ -54,6 +56,7 @@ func NewConfig() *Config {
 	cfg.Relay.Mode = "prod"
 	cfg.Relay.TLSMode = "on"
 	cfg.Relay.AddressTCP = "localhost:9150"
+	cfg.Relay.AddressFlower = "localhost:9142"
 	cfg.Flower.APIPort = 8004
 	cfg.Flower.ProxyPortMin = 8100
 	cfg.Flower.ProxyPortMax = 8199
@@ -115,11 +118,14 @@ func main() {
 
 	var flowerAPI *flower.APIServer
 	if conf.Flower.APIPort > 0 {
+		if conf.Relay.AddressFlower == "" {
+			logger.Fatal(MAIN, "", "RELAY_ADDRESS_FLOWER is required while the Flower API is on (FLOWER_API_PORT > 0)")
+		}
 		relayTLS, err := flower.RelayTLS(conf.Relay.Mode, conf.Relay.TLSMode)
 		if err != nil {
 			logger.Fatal(MAIN, "", "Flower relay TLS error: %v", err)
 		}
-		flowerAPI = flower.NewAPIServer(flower.NewRuns(conf.Flower.ProxyPortMin, conf.Flower.ProxyPortMax, relayTLS))
+		flowerAPI = flower.NewAPIServer(flower.NewRuns(conf.Relay.AddressFlower, conf.Flower.ProxyPortMin, conf.Flower.ProxyPortMax, relayTLS))
 		go func() { errs <- flowerAPI.Start(conf.Flower.APIHost, conf.Flower.APIPort) }()
 	}
 

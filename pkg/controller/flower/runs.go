@@ -47,27 +47,30 @@ type Runs struct {
 	runs         map[string]*Run
 	minPort      int
 	maxPort      int
+	relayAddress string
 	relayTLS     *tls.Config
 	relayScheme  string
 	listenerHost string
 }
 
-// NewRuns creates the registry. Ports for the runs come from minPort..maxPort; relayTLS is how the relay is reached
-// (nil without TLS).
-func NewRuns(minPort int, maxPort int, relayTLS *tls.Config) *Runs {
+// NewRuns creates the registry. Every run passes its requests on to relayAddress (host:port), the relay's Flower
+// address from the controller's own configuration: whoever registers a run cannot send its traffic elsewhere. Ports for
+// the runs come from minPort..maxPort; relayTLS is how the relay is reached (nil without TLS).
+func NewRuns(relayAddress string, minPort int, maxPort int, relayTLS *tls.Config) *Runs {
 	scheme := "https"
 	if relayTLS == nil {
 		scheme = "http"
 	}
-	return &Runs{runs: make(map[string]*Run), minPort: minPort, maxPort: maxPort, relayTLS: relayTLS, relayScheme: scheme}
+	return &Runs{runs: make(map[string]*Run), relayAddress: relayAddress, minPort: minPort, maxPort: maxPort,
+		relayTLS: relayTLS, relayScheme: scheme}
 }
 
 // Open registers a run, or returns it when it is registered already. hostname is the name the tool reaches this
 // controller by, and the run's certificate is issued for it; empty means this host's name, in a container its short
 // id, which Docker's DNS resolves on every network the controller joins.
-func (r *Runs) Open(runID string, relayAddress string, hostname string) (*Run, error) {
-	if runID == "" || relayAddress == "" {
-		return nil, errors.New("runId and relayAddress are required")
+func (r *Runs) Open(runID string, hostname string) (*Run, error) {
+	if runID == "" {
+		return nil, errors.New("runId is required")
 	}
 	if hostname == "" {
 		name, err := os.Hostname()
@@ -91,7 +94,7 @@ func (r *Runs) Open(runID string, relayAddress string, hostname string) (*Run, e
 	}
 	run := &Run{ID: runID, Host: hostname, Port: port, Certificate: certPEM, listener: listener}
 	run.server = &http.Server{
-		Handler:           r.proxy(runID, relayAddress),
+		Handler:           r.proxy(runID),
 		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12},
 		ReadHeaderTimeout: 30 * time.Second,
 	}
@@ -101,7 +104,7 @@ func (r *Runs) Open(runID string, relayAddress string, hostname string) (*Run, e
 		}
 	}()
 	r.runs[runID] = run
-	logger.Info(FLOWER, runID, "Flower run listening on port %d, relayed to %s", port, relayAddress)
+	logger.Info(FLOWER, runID, "Flower run listening on port %d, relayed to %s", port, r.relayAddress)
 	return run, nil
 }
 
@@ -151,8 +154,8 @@ func (r *Runs) listen() (net.Listener, int, error) {
 }
 
 // proxy passes the run's Fleet API requests on to the relay, named by the run id header.
-func (r *Runs) proxy(runID string, relayAddress string) http.Handler {
-	target := &url.URL{Scheme: r.relayScheme, Host: relayAddress}
+func (r *Runs) proxy(runID string) http.Handler {
+	target := &url.URL{Scheme: r.relayScheme, Host: r.relayAddress}
 	transport := &http.Transport{
 		TLSClientConfig:     r.relayTLS,
 		MaxIdleConnsPerHost: 16,

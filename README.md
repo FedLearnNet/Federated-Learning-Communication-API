@@ -83,6 +83,7 @@ Configuration is read from CLI flags, environment variables and a `config.yml` f
 Otherwise the defaults in `cmd/controller/main.go` apply. Key options:
 
 - **Relay Address**: `--address-tcp` or env `RELAY_ADDRESS_TCP` (default: `localhost:9150`) — where to connect to the relay server
+- **Relay Flower Address**: `--address-flower` or env `RELAY_ADDRESS_FLOWER` (default: `localhost:9142`) — the relay's Flower proxy, where every Flower run's requests go; required while `FLOWER_API_PORT` is above 0
 - **Relay Mode**: `--mode` or env `RELAY_MODE` (default: `prod`) — must match the relay server (`dev` or `prod`)
 - **Relay TLS Mode**: `--tls-mode` or env `RELAY_TLS_MODE` (default: `on`) — must match the relay server (`off`, `self-signed`, `on`)
 - **HTTP Port**: `--flrunmanagerport` or env `FL_RUN_MANAGER_PORT` (default: `8080`)

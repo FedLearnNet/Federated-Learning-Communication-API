@@ -24,10 +24,10 @@ func NewAPIServer(runs *Runs) *APIServer {
 	return &APIServer{runs: runs}
 }
 
+// openRequest registers a run. Where its traffic goes is not part of it: that is the controller's configuration.
 type openRequest struct {
-	RunID        string `json:"runId"`
-	RelayAddress string `json:"relayAddress"`
-	Hostname     string `json:"hostname"`
+	RunID    string `json:"runId"`
+	Hostname string `json:"hostname"`
 }
 
 type openResponse struct {
@@ -71,7 +71,7 @@ func (s *APIServer) handleOpen(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid JSON body", http.StatusBadRequest)
 		return
 	}
-	run, err := s.runs.Open(req.RunID, req.RelayAddress, req.Hostname)
+	run, err := s.runs.Open(req.RunID, req.Hostname)
 	if err != nil {
 		logger.Error(FLOWER, req.RunID, "Opening the Flower run failed: %v", err)
 		http.Error(w, err.Error(), http.StatusBadRequest)

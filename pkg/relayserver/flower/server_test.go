@@ -80,9 +80,9 @@ func chain(t *testing.T, link *superlink) (*http.Client, string, *RouteStore) {
 	relay := httptest.NewTLSServer(NewServer(routes, nil).proxyHandler())
 	t.Cleanup(relay.Close)
 
-	runs := controller.NewRuns(18100, 18199, &tls.Config{InsecureSkipVerify: true}) //nolint:gosec // test relay
+	runs := controller.NewRuns(strings.TrimPrefix(relay.URL, "https://"), 18100, 18199, &tls.Config{InsecureSkipVerify: true}) //nolint:gosec // test relay
 	t.Cleanup(runs.CloseAll)
-	run, err := runs.Open("run-1", strings.TrimPrefix(relay.URL, "https://"), "localhost")
+	run, err := runs.Open("run-1", "localhost")
 	if err != nil {
 		t.Fatal(err)
 	}
