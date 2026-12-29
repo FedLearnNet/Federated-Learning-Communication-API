@@ -41,8 +41,6 @@ func withoutClientCert(tlsConfig *tls.Config) *tls.Config {
 	}
 	own := tlsConfig.Clone()
 	own.ClientAuth = tls.NoClientCert
-	own.ClientCAs = nil
-	own.VerifyPeerCertificate = nil
 	return own
 }
 
@@ -53,6 +51,7 @@ func (s *Server) StartProxy(port int) error {
 		Handler:           s.proxyHandler(),
 		TLSConfig:         s.tlsConfig,
 		ReadHeaderTimeout: 30 * time.Second,
+		IdleTimeout:       shared.IdleTimeout,
 	}
 	logger.Info(FLOWER, "", "Flower proxy listening on port %d", port)
 	var err error
@@ -73,6 +72,7 @@ func (s *Server) StartAPI(host string, port int) error {
 		Addr:              net.JoinHostPort(host, fmt.Sprint(port)),
 		Handler:           s.apiHandler(),
 		ReadHeaderTimeout: 30 * time.Second,
+		IdleTimeout:       shared.IdleTimeout,
 	}
 	logger.Info(FLOWER, "", "Flower API listening on %s", s.api.Addr)
 	err := s.api.ListenAndServe()
@@ -96,14 +96,15 @@ func (s *Server) proxyHandler() http.Handler {
 		Rewrite: func(r *httputil.ProxyRequest) {
 			route := r.In.Context().Value(routeKey{}).(*Route)
 			r.SetURL(&url.URL{Scheme: "https", Host: route.superlinkAddress})
+			// Rewrite already drops X-Forwarded-For; the run id is the relay's business only.
 			r.Out.Header.Del(shared.RunIDHeader)
-			r.Out.Header.Del("X-Forwarded-For")
 		},
 		Transport: routeTransport{},
 		// Streams the models through, whatever their size.
 		FlushInterval: -1,
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
-			logger.Warn(FLOWER, r.Header.Get(shared.RunIDHeader), "SuperLink not reachable: %v", err)
+			// r is the outgoing request, without the run id header: the route knows it.
+			logger.Warn(FLOWER, r.Context().Value(routeKey{}).(*Route).runID, "SuperLink not reachable: %v", err)
 			http.Error(w, "the run's SuperLink is not reachable", http.StatusBadGateway)
 		},
 	}

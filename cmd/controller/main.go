@@ -3,6 +3,7 @@ package main
 import (
 	"fc_controller/pkg/controller"
 	"fc_controller/pkg/controller/flower"
+	"fc_controller/pkg/controller/relaycomm"
 	"fc_controller/pkg/shared/logger"
 	"fc_controller/pkg/shared/util"
 	"fmt"
@@ -121,7 +122,7 @@ func main() {
 		if conf.Relay.AddressFlower == "" {
 			logger.Fatal(MAIN, "", "RELAY_ADDRESS_FLOWER is required while the Flower API is on (FLOWER_API_PORT > 0)")
 		}
-		relayTLS, err := flower.RelayTLS(conf.Relay.Mode, conf.Relay.TLSMode)
+		relayTLS, err := relaycomm.ClientTLSConfig(conf.Relay.Mode, conf.Relay.TLSMode)
 		if err != nil {
 			logger.Fatal(MAIN, "", "Flower relay TLS error: %v", err)
 		}

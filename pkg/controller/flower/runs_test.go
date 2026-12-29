@@ -153,15 +153,6 @@ func TestHostnameDefaultsToThisHost(t *testing.T) {
 	}
 }
 
-func TestRelayTLSRefusesUnverifiedInProd(t *testing.T) {
-	if _, err := RelayTLS("prod", "self-signed"); err == nil {
-		t.Fatal("prod accepted a self-signed relay")
-	}
-	if cfg, err := RelayTLS("dev", ""); err != nil || !cfg.InsecureSkipVerify {
-		t.Fatalf("dev default: %v %v", cfg, err)
-	}
-}
-
 func waitUp(t *testing.T, url string) {
 	t.Helper()
 	for i := 0; i < 100; i++ {

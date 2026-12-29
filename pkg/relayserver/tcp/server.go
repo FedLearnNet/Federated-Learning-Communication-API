@@ -75,7 +75,7 @@ func NewTCPServer(store *bridge.FlRunStore, mode string, tlsMode string, tlsPubl
 		return nil, errors.New("TLS must be enabled with a valid certificate chain in production mode")
 	}
 
-	tlsConfig, err := buildTLSConfig(mode, tlsMode, tlsPublicCertPath, tlsPrivateKeyPath, tlsDomain, minVersion, maxVersion)
+	tlsConfig, err := BuildTLSConfig(mode, tlsMode, tlsPublicCertPath, tlsPrivateKeyPath, tlsDomain, minVersion, maxVersion)
 	if err != nil {
 		return nil, err
 	}
@@ -97,12 +97,8 @@ func NewTCPServer(store *bridge.FlRunStore, mode string, tlsMode string, tlsPubl
 	}, nil
 }
 
-// BuildTLSConfig is the relay's TLS configuration, for the relay's other servers (Flower).
+// BuildTLSConfig is the relay's TLS configuration, of the TCP server and the Flower proxy.
 func BuildTLSConfig(mode string, tlsMode string, tlsPublicCertPath *string, tlsPrivateKeyPath *string, tlsDomain *string, minVersion *uint16, maxVersion *uint16) (*tls.Config, error) {
-	return buildTLSConfig(mode, tlsMode, tlsPublicCertPath, tlsPrivateKeyPath, tlsDomain, minVersion, maxVersion)
-}
-
-func buildTLSConfig(mode string, tlsMode string, tlsPublicCertPath *string, tlsPrivateKeyPath *string, tlsDomain *string, minVersion *uint16, maxVersion *uint16) (*tls.Config, error) {
 	switch tlsMode {
 	case "off":
 		logger.Warn(GLOBALTCP, "", "TLS is disabled. This is insecure and should only be used for testing.")

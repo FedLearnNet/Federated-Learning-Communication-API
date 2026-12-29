@@ -50,7 +50,6 @@ type Runs struct {
 	relayAddress string
 	relayTLS     *tls.Config
 	relayScheme  string
-	listenerHost string
 }
 
 // NewRuns creates the registry. Every run passes its requests on to relayAddress (host:port), the relay's Flower
@@ -97,6 +96,7 @@ func (r *Runs) Open(runID string, hostname string) (*Run, error) {
 		Handler:           r.proxy(runID),
 		TLSConfig:         &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12},
 		ReadHeaderTimeout: 30 * time.Second,
+		IdleTimeout:       shared.IdleTimeout,
 	}
 	go func() {
 		if err := run.server.ServeTLS(listener, "", ""); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -145,7 +145,7 @@ func (r *Runs) listen() (net.Listener, int, error) {
 		if used[port] {
 			continue
 		}
-		listener, err := net.Listen("tcp", net.JoinHostPort(r.listenerHost, fmt.Sprint(port)))
+		listener, err := net.Listen("tcp", fmt.Sprintf(":%d", port))
 		if err == nil {
 			return listener, port, nil
 		}
@@ -158,14 +158,16 @@ func (r *Runs) proxy(runID string) http.Handler {
 	target := &url.URL{Scheme: r.relayScheme, Host: r.relayAddress}
 	transport := &http.Transport{
 		TLSClientConfig:     r.relayTLS,
+		DialContext:         shared.Dialer().DialContext,
+		TLSHandshakeTimeout: shared.TLSHandshakeTimeout,
 		MaxIdleConnsPerHost: 16,
 		IdleConnTimeout:     90 * time.Second,
 	}
 	reverse := &httputil.ReverseProxy{
 		Rewrite: func(p *httputil.ProxyRequest) {
 			p.SetURL(target)
+			// Rewrite already drops X-Forwarded-For.
 			p.Out.Header.Set(shared.RunIDHeader, runID)
-			p.Out.Header.Del("X-Forwarded-For")
 		},
 		Transport: transport,
 		// Streams the models through, whatever their size.

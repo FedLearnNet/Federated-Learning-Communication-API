@@ -10,10 +10,13 @@ import (
 	"net/http"
 	"sync"
 	"time"
+
+	shared "fc_controller/pkg/shared/flower"
 )
 
 // Route is where the requests of one Flower run go.
 type Route struct {
+	runID            string
 	superlinkAddress string
 	transport        *http.Transport
 }
@@ -39,7 +42,8 @@ func (s *RouteStore) Put(runID string, superlinkAddress string, caCertificate st
 	}
 	transport := &http.Transport{
 		TLSClientConfig:     &tls.Config{RootCAs: roots, ServerName: serverName, MinVersion: tls.VersionTLS12},
-		ForceAttemptHTTP2:   false,
+		DialContext:         shared.Dialer().DialContext,
+		TLSHandshakeTimeout: shared.TLSHandshakeTimeout,
 		MaxIdleConnsPerHost: 16,
 		IdleConnTimeout:     90 * time.Second,
 	}
@@ -48,7 +52,7 @@ func (s *RouteStore) Put(runID string, superlinkAddress string, caCertificate st
 	if old, ok := s.routes[runID]; ok {
 		old.transport.CloseIdleConnections()
 	}
-	s.routes[runID] = &Route{superlinkAddress: superlinkAddress, transport: transport}
+	s.routes[runID] = &Route{runID: runID, superlinkAddress: superlinkAddress, transport: transport}
 	return nil
 }
 

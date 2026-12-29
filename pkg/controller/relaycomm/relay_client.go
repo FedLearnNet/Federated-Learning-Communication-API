@@ -173,11 +173,22 @@ func (c *RelayClient) SetCertificate(certPEM []byte) error {
 }
 
 func (c *RelayClient) configureTLS(mode string, tlsMode string) error {
+	tlsConfig, err := ClientTLSConfig(mode, tlsMode)
+	if err != nil {
+		return err
+	}
+	c.tlsConfig = tlsConfig
+	return nil
+}
+
+// ClientTLSConfig is how the controller reaches the relay, its TCP port and its Flower port alike: TLS with a verified
+// certificate in prod, an unverified self-signed one only in dev; nil when TLS is off.
+func ClientTLSConfig(mode string, tlsMode string) (*tls.Config, error) {
 	if mode == "" {
 		mode = "prod"
 	}
 	if mode != "prod" && mode != "dev" {
-		return fmt.Errorf("unsupported relay mode %q", mode)
+		return nil, fmt.Errorf("unsupported relay mode %q", mode)
 	}
 
 	if tlsMode == "" {
@@ -190,29 +201,27 @@ func (c *RelayClient) configureTLS(mode string, tlsMode string) error {
 
 	// Hard security boundary
 	if mode == "prod" && tlsMode != "on" {
-		return fmt.Errorf("invalid TLS mode %q for production mode", tlsMode)
+		return nil, fmt.Errorf("invalid TLS mode %q for production mode", tlsMode)
 	}
 
 	switch tlsMode {
 	case "off":
-		c.tlsConfig = nil
+		return nil, nil
 	case "self-signed":
 		logger.Warn(RELAYCLIENT, "", "Using self-signed TLS. Connection is vulnerable to MITM attacks!")
 		// Dev only: the relay's self-signed certificate can't be verified.
 		// The check above rejects this mode when mode is "prod".
-		c.tlsConfig = &tls.Config{
-			InsecureSkipVerify: true,
+		return &tls.Config{
+			InsecureSkipVerify: true, //nolint:gosec // dev only
 			MinVersion:         tls.VersionTLS13,
-		}
+		}, nil
 	case "on":
-		c.tlsConfig = &tls.Config{
+		return &tls.Config{
 			MinVersion: tls.VersionTLS13,
-		}
+		}, nil
 	default:
-		return fmt.Errorf("unsupported TLS mode %q", tlsMode)
+		return nil, fmt.Errorf("unsupported TLS mode %q", tlsMode)
 	}
-
-	return nil
 }
 
 // StartClient connects to the global relay server and register this client,

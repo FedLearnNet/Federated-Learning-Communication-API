@@ -51,7 +51,8 @@ sh e2etests/e2e_test.sh                      # end-to-end tests (plain, DP and S
 ### Relay server
 
 Deploy via `Dockerfile.relay` or build natively with `go build -o relay ./cmd/relay`.
-The relay server starts an HTTP server on port `9140` and a TCP server on port `9141`.
+The relay server starts an HTTP server on port `9140` and a TCP server on port `9141`, and for trainings with a Flower
+tool the Flower proxy on `9142` and its API on `9143`.
 
 All configuration can be set via CLI flags, environment variables or a `config.yml` file.
 See `cmd/relay/main.go` for the complete list of flags. Key options:
@@ -63,6 +64,12 @@ See `cmd/relay/main.go` for the complete list of flags. Key options:
 - **Domain**: `--domain` or env `RELAY_DOMAIN` (required for TLS) — e.g. `localhost`, `example.com`
 - **HTTP Port**: `--http-port` or env `RELAY_HTTP_PORT` (default: `9140`)
 - **TCP Port**: `--tcp-port` or env `RELAY_TCP_PORT` (default: `9141`)
+- **HTTP Host**: `--http-host` or env `RELAY_HTTP_HOST` (default: all interfaces) — e.g. the relay's name on the
+  Global Learning API's network, so tool containers cannot reach the HTTP API
+- **Flower Port**: `--flower-port` or env `RELAY_FLOWER_PORT` (default: `9142`, `0` turns Flower off) — public; the
+  clinics' controllers send their Flower requests here
+- **Flower API Port / Host**: `--flower-api-port` / `--flower-api-host` or env `RELAY_FLOWER_API_PORT` (default:
+  `9143`) / `RELAY_FLOWER_API_HOST` (default: all interfaces) — internal; the Global Learning API registers Flower runs
 - **Log Levels**: `--logLevelStdOut` and `--logLevelFile` (default: `info` and `debug`)
 
 ```bash
@@ -87,7 +94,14 @@ Otherwise the defaults in `cmd/controller/main.go` apply. Key options:
 - **Relay Mode**: `--mode` or env `RELAY_MODE` (default: `prod`) — must match the relay server (`dev` or `prod`)
 - **Relay TLS Mode**: `--tls-mode` or env `RELAY_TLS_MODE` (default: `on`) — must match the relay server (`off`, `self-signed`, `on`)
 - **HTTP Port**: `--flrunmanagerport` or env `FL_RUN_MANAGER_PORT` (default: `8080`)
+- **HTTP Host**: `--flrunmanagerhost` or env `FL_RUN_MANAGER_HOST` (default: all interfaces) — e.g. the controller's
+  name on the Learning API's network, so tool containers cannot reach the orchestration API
 - **AppCommV2 Port**: `--appcommv2port` or env `APPCOMMV2_PORT` (default: `8081`)
+- **Flower API Port / Host**: `--flower-api-port` / `--flower-api-host` or env `FLOWER_API_PORT` (default: `8004`, `0`
+  turns Flower off) / `FLOWER_API_HOST` (default: all interfaces) — the Local Learning API opens Flower runs here
+- **Flower Run Ports**: `--flower-proxy-port-min` / `--flower-proxy-port-max` or env `FLOWER_PROXY_PORT_MIN` /
+  `FLOWER_PROXY_PORT_MAX` (default: `8100`-`8199`) — one TLS listener per open Flower run, which the tool's SuperNode
+  connects to
 - **Log Levels**: `--logLevelStdOut` and `--logLevelFile` (default: `info` and `debug`)
 - **Learning API**: `--learning-api-ws` or env `WORKFLOW_LEARNING_API_WS_ADDRESS` (default: `ws://localhost:8080/ws`)
 

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"time"
 
+	shared "fc_controller/pkg/shared/flower"
 	"fc_controller/pkg/shared/logger"
 	"fc_controller/pkg/shared/util"
 
@@ -47,6 +48,7 @@ func (s *APIServer) Start(host string, port int) error {
 		Addr:              net.JoinHostPort(host, fmt.Sprint(port)),
 		Handler:           r,
 		ReadHeaderTimeout: 30 * time.Second,
+		IdleTimeout:       shared.IdleTimeout,
 	}
 	logger.Info(FLOWER, "", "Flower API listening on %s", s.server.Addr)
 	err := s.server.ListenAndServe()
